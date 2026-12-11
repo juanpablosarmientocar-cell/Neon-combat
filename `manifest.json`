@@ -1,0 +1,19 @@
+```json
+{
+  "name": "Neón: Zona de Combate 3D",
+  "short_name": "Neón 3D",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#040711",
+  "theme_color": "#00eaff",
+  "description": "Shooter espacial arcade 3D con naves personalizables, mejoras, habilidades y modo evasión.",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3208/3208720.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
