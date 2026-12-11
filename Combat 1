@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#040711">
+<link rel="manifest" href="manifest.json">
+<title>Neón: Zona de Combate 3D</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body { margin: 0; overflow: hidden; background: #040711; color: #fff; font-family: system-ui, sans-serif; touch-action: none; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 12px 16px auto; display: flex; justify-content: space-between; align-items: center; font-weight: 800; pointer-events: none; z-index: 5; text-shadow: 0 0 10px #00eaff; }
+  .pill { background: #0b162c99; border: 1px solid #28d7ff66; padding: 6px 12px; border-radius: 20px; font-size: 13px; }
+  #bossBar { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); width: min(400px, 85vw); display: none; z-index: 5; text-align: center; }
+  #bossBar div { height: 12px; background: #220814; border: 1px solid #ff2a6d; border-radius: 8px; overflow: hidden; margin-top: 4px; }
+  #bossFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a6d, #ff7b00); transition: width 0.1s; }
+  #joystick { position: fixed; left: 22px; bottom: 22px; width: 115px; height: 115px; border: 2px solid #35eaff77; border-radius: 50%; background: #0e223d66; z-index: 5; }
+  #knob { position: absolute; width: 48px; height: 48px; left: 31px; top: 31px; border-radius: 50%; background: #59f4ff; box-shadow: 0 0 18px #00eaff; pointer-events: none; }
+  .btn-act { position: fixed; border-radius: 50%; color: #fff; font-weight: 900; border: 2px solid; z-index: 5; display: grid; place-items: center; cursor: pointer; text-align: center; }
+  #fireBtn { right: 22px; bottom: 25px; width: 105px; height: 105px; border-color: #ff7597; background: #e52f5dcc; font-size: 15px; box-shadow: 0 0 22px #ff315d88; }
+  #skillBtn { right: 140px; bottom: 25px; width: 72px; height: 72px; border-color: #a855f7; background: #6b21a8cc; font-size: 11px; box-shadow: 0 0 18px #a855f788; }
+  #hangar { position: fixed; inset: 0; background: radial-gradient(circle at center, #0c1836 0%, #040711 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; z-index: 20; overflow-y: auto; }
+  .panel { background: #0a1326ee; border: 1px solid #00eaff55; border-radius: 18px; padding: 18px; width: 100%; max-width: 440px; box-shadow: 0 0 35px #00eaff22; }
+  h1 { margin: 0 0 6px; font-size: 22px; text-align: center; color: #00eaff; text-shadow: 0 0 15px #00eaff; }
+  .sub { text-align: center; font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+  .row { margin-bottom: 12px; }
+  .label { font-size: 11px; font-weight: 700; color: #7dd3fc; margin-bottom: 5px; display: block; text-transform: uppercase; }
+  .grid-btn { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+  button.opt { background: #11203d; border: 1px solid #284b82; color: #cbd5e1; padding: 8px 6px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; }
+  button.opt.active { background: #00eaff22; border-color: #00eaff; color: #fff; box-shadow: 0 0 12px #00eaff55; }
+  .colors { display: flex; gap: 10px; justify-content: center; }
+  .c-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .c-dot.active { border-color: #fff; transform: scale(1.15); }
+  #playBtn { width: 100%; padding: 14px; margin-top: 8px; border: 0; border-radius: 12px; background: linear-gradient(90deg, #00eaff, #3b82f6); color: #030914; font-size: 18px; font-weight: 900; cursor: pointer; }
+  #cpNote { text-align: center; font-size: 12px; color: #fbbf24; margin-top: 8px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="pill" id="scoreHud">Puntos: 0</div>
+  <div class="pill" id="wpnHud">Arma: Nv.1</div>
+  <div class="pill" id="cpHud">CP: 1</div>
+</div>
+
+<div id="bossBar">
+  <span style="font-size:12px;font-weight:900;color:#ff2a6d;">⚠️ JEFE TITÁN NEÓN</span>
+  <div><div id="bossFill"></div></div>
+</div>
+
+<div id="joystick"><div id="knob"></div></div>
+<button class="btn-act" id="skillBtn">TURBO<br>LISTO</button>
+<button class="btn-act" id="fireBtn">FUEGO</button>
+
+<div id="hangar">
+  <div class="panel">
+    <h1>⚡ NEÓN 3D: HANGAR</h1>
+    <div class="sub" id="statusMsg">Configura tu nave y entra al sector</div>
+
+    <div class="row">
+      <span class="label">Modo de Juego</span>
+      <div class="grid-btn" id="modeSel">
+        <button class="opt active" data-v="combat">⚔️ Combate</button>
+        <button class="opt" data-v="evade">💨 Evasión</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">Modelo de Nave</span>
+      <div class="grid-btn" id="shipSel">
+        <button class="opt active" data-v="0">Interceptor</button>
+        <button class="opt" data-v="1">Valkiria</button>
+        <button class="opt" data-v="2">Coloso</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">Dificultad</span>
+      <div class="grid-btn" id="diffSel">
+        <button class="opt" data-v="0">Fácil</button>
+        <button class="opt active" data-v="1">Medio</button>
+        <button class="opt" data-v="2">Difícil</button>
+        <button class="opt" data-v="3">Maestro</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">Mejorar Arma (Banco: <span id="ptsBank">0</span> pts)</span>
+      <button class="opt" id="upgBtn" style="width:100%;">Mejorar Cañón (Costo: 50 pts)</button>
+    </div>
+
+    <div class="row">
+      <span class="label">Color Neón</span>
+      <div class="colors" id="colorSel">
+        <div class="c-dot active" data-c="#00eaff" style="background:#00eaff;"></div>
+        <div class="c-dot" data-c="#ff2a6d" style="background:#ff2a6d;"></div>
+        <div class="c-dot" data-c="#a855f7" style="background:#a855f7;"></div>
+        <div class="c-dot" data-c="#22c55e" style="background:#22c55e;"></div>
+        <div class="c-dot" data-c="#facc15" style="background:#facc15;"></div>
+      </div>
+    </div>
+
+    <button id="playBtn">DESPEGAR</button>
+    <div id="cpNote">Punto de Control activo: Nivel 1</div>
+  </div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+let W, H;
+function resize(){ W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+addEventListener("resize", resize); resize();
+
+let bankPoints = Number(localStorage.getItem("neon_pts") || 0);
+let weaponLvl = Number(localStorage.getItem("neon_wpn") || 1);
+let checkpointWave = Number(localStorage.getItem("neon_cp") || 1);
+
+let cfg = { mode: "combat", ship: 0, diff: 1, color: "#00eaff" };
+const SHIPS = [
+  { name: "Interceptor", speed: 1.15, size: 1.0, skill: "TURBO" },
+  { name: "Valkiria", speed: 1.0, size: 1.1, skill: "PULSO EMP" },
+  { name: "Coloso", speed: 0.85, size: 1.3, skill: "ESCUDO" }
+];
+const DIFFS = [
+  { mult: 0.75, hp: 1, spawn: 1.4 },
+  { mult: 1.0,  hp: 2, spawn: 1.05 },
+  { mult: 1.35, hp: 3, spawn: 0.8 },
+  { mult: 1.7,  hp: 4, spawn: 0.65 }
+];
+
+function saveProgress(){
+  localStorage.setItem("neon_pts", bankPoints);
+  localStorage.setItem("neon_wpn", weaponLvl);
+  localStorage.setItem("neon_cp", checkpointWave);
+}
+
+function bindGroup(id, key, isNum=false){
+  document.querySelectorAll(`#${id} .opt`).forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll(`#${id} .opt`).forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      cfg[key] = isNum ? Number(b.dataset.v) : b.dataset.v;
+      updateUI();
+    };
+  });
+}
+bindGroup("modeSel", "mode");
+bindGroup("shipSel", "ship", true);
+bindGroup("diffSel", "diff", true);
+
+document.querySelectorAll(".c-dot").forEach(d => {
+  d.onclick = () => {
+    document.querySelectorAll(".c-dot").forEach(x => x.classList.remove("active"));
+    d.classList.add("active");
+    cfg.color = d.dataset.c;
+  };
+});
+
+function updateUI(){
+  document.getElementById("ptsBank").textContent = bankPoints;
+  const cost = weaponLvl * 50;
+  const upg = document.getElementById("upgBtn");
+  upg.textContent = weaponLvl >= 4 ? "Arma al Máximo (Nv.4)" : `Mejorar Cañón a Nv.${weaponLvl+1} (Costo: ${cost} pts)`;
+  upg.disabled = weaponLvl >= 4 || bankPoints < cost;
+  document.getElementById("skillBtn").innerHTML = `${SHIPS[cfg.ship].skill}<br>LISTO`;
+  document.getElementById("cpNote").textContent = `Punto de Control activo: Nivel ${checkpointWave}`;
+}
+document.getElementById("upgBtn").onclick = () => {
+  const cost = weaponLvl * 50;
+  if(bankPoints >= cost && weaponLvl < 4){ bankPoints -= cost; weaponLvl++; saveProgress(); updateUI(); }
+};
+
+let running = false, score = 0, wave = 1, last = 0, spawnT = 0, fireT = 0, gridZ = 0;
+let px = 0, py = 0, shieldT = 0, skillCD = 0;
+let enemies = [], shots = [], particles = [], boss = null;
+let keys = {}, stick = {x:0, y:0}, firing = false;
+
+addEventListener("keydown", e => {
+  keys[e.key.toLowerCase()] = true;
+  if(e.code === "Space") firing = true;
+  if(e.key.toLowerCase() === "e" || e.key === "Shift") triggerSkill();
+});
+addEventListener("keyup", e => {
+  keys[e.key.toLowerCase()] = false;
+  if(e.code === "Space") firing = false;
+});
+
+const joy = document.getElementById("joystick"), knob = document.getElementById("knob");
+let joyId = null;
+function moveJoy(e){
+  const r = joy.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
+  let dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy), max = 38;
+  if(d > max){ dx = dx/d*max; dy = dy/d*max; }
+  stick.x = dx/max; stick.y = dy/max;
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+}
+joy.addEventListener("pointerdown", e => { joyId = e.pointerId; joy.setPointerCapture(joyId); moveJoy(e); });
